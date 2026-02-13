@@ -1,0 +1,141 @@
+support-agent/
+│
+├── agent/
+│   └── support_agent.py
+│
+├── tools/
+│   ├── classify_department.py
+│   ├── assess_priority.py
+│   ├── extract_entities.py
+│   ├── analyze_sentiment.py
+│   ├── search_faq.py
+│   ├── generate_response.py
+│   └── log_decision.py
+│
+├── dataset/
+│   └── customer_support_tickets.csv
+│
+├── requirements.txt
+└── README.md
+
+
+def classify_department(text):
+
+    text = text.lower()
+
+    if any(k in text for k in ["payment", "refund", "billing", "charged", "subscription"]):
+        return "Billing"
+
+    if any(k in text for k in ["crash", "error", "bug", "login", "locked", "export"]):
+        return "Technical"
+
+    if any(k in text for k in ["pricing", "cost", "enterprise", "users"]):
+        return "Sales"
+
+    return "General"
+def assess_priority(text):
+
+    text = text.lower()
+
+    if any(k in text for k in ["urgent", "immediately", "third time", "locked", "failed 3"]):
+        return "High"
+
+    if any(k in text for k in ["error", "crash"]):
+        return "Medium"
+
+    return "Low"
+
+import re
+
+def extract_entities(text):
+
+    entities = {}
+
+    error = re.findall(r"[A-Z]{2,5}-\d+", text)
+    if error:
+        entities["error_code"] = error[0]
+
+    if "export" in text.lower():
+        entities["feature"] = "export"
+
+    if "subscription" in text.lower():
+        entities["product"] = "Subscription"
+
+    return entities
+from textblob import TextBlob
+
+def analyze_sentiment(text):
+
+    polarity = TextBlob(text).sentiment.polarity
+
+    if polarity < -0.3:
+        return "Frustrated"
+    elif polarity > 0.3:
+        return "Satisfied"
+    else:
+        return "Neutral"
+FAQ = {
+    "payment": "Please verify your card details and retry.",
+    "export": "Large exports may fail above 100MB.",
+    "login": "Try resetting your password."
+}
+
+def search_faq(text):
+
+    for k in FAQ:
+        if k in text.lower():
+            return FAQ[k]
+
+    return "No FAQ found."
+
+def generate_response(dept, faq):
+
+    return f"""
+Dear Customer,
+
+Thanks for contacting support. Your issue has been routed to {dept}.
+
+{faq}
+
+Our team will follow up shortly.
+
+Regards,
+Support Team
+"""
+xxxxxxxxxxxxxxxxxxxxxxxx
+from tools.classify_department import classify_department
+from tools.assess_priority import assess_priority
+from tools.extract_entities import extract_entities
+from tools.analyze_sentiment import analyze_sentiment
+from tools.search_faq import search_faq
+from tools.generate_response import generate_response
+from tools.log_decision import log_decision
+
+def process_ticket(ticket):
+
+    text = ticket["Ticket Description"]
+
+    department = classify_department(text)
+    priority = assess_priority(text)
+    sentiment = analyze_sentiment(text)
+    entities = extract_entities(text)
+    faq = search_faq(text)
+
+    escalation = True if sentiment=="Frustrated" and priority=="High" else False
+
+    reasoning = f"{department} issue detected. Priority={priority}. Sentiment={sentiment}"
+
+    log_decision(reasoning)
+
+    response = generate_response(department, faq)
+
+    return {
+        "ticket_id": ticket["Ticket ID"],
+        "department": department,
+        "priority": priority,
+        "sentiment": sentiment,
+        "entities": entities,
+        "suggested_response": response,
+        "escalation_required": escalation,
+        "reasoning": reasoning
+    }
